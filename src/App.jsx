@@ -741,22 +741,22 @@ const etaUncertainty = useMemo(() => {
         {[
           [
             "步骤1：实验器材介绍",
-            "/step1.mp4",
+            `${import.meta.env.BASE_URL}step1.mp4`,
             "介绍实验所需器材，包括装有蓖麻油的量筒、小铁球、读数显微镜、游标卡尺、米尺和秒表。"
           ],
           [
             "步骤2：液体与小球准备",
-            "/step2.mp4",
+            `${import.meta.env.BASE_URL}step2.mp4`,
             "展示小球直径测量以及量筒内径测量。"
           ],
           [
             "步骤3：释放小球与计时",
-            "/step3.mp4",
+            `${import.meta.env.BASE_URL}step3.mp4`,
             "展示小球释放、下落过程以及计时方法。"
           ],
           [
             "步骤4：数据处理",
-            "/step6.mp4",
+            `${import.meta.env.BASE_URL}step6.mp4`,
             "展示实验数据代入公式计算粘滞系数，并进行平均值与不确定度分析。"
           ],
         ].map(([title, src, desc], idx) => (
