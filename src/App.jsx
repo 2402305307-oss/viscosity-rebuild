@@ -108,7 +108,7 @@ const ballTravelPx = liquidHeightPx - ballSizePx;
 // A、B 线的位置（按球心经过时计时）
 const aLinePx = ballStartPx + (startMeasurePercent / 100) * ballTravelPx + ballRadiusPx;
 const bLinePx = ballStartPx + (endMeasurePercent / 100) * ballTravelPx + ballRadiusPx;
-
+const lineDisplayOffsetPx = 8; // 让 A/B 横线整体向下显示 8px，修正视觉延迟
   const reynoldsNumber = useMemo(() => {
     // Re = 2ρvr/η
     return (2 * fluidDensity * terminalVelocity * radius) / Math.max(viscosity, 0.001);
@@ -631,11 +631,11 @@ const etaUncertainty = useMemo(() => {
               {/* A、B 标线：按球心经过位置绘制 */}
               <div
   className="absolute left-1/2 w-28 -translate-x-1/2 border-t-2 border-dashed border-emerald-500"
-  style={{ top: `${tubeTopPx + aLinePx}px` }}
+  style={{ top: `${tubeTopPx + aLinePx+ lineDisplayOffsetPx}px` }}
 />
 <div
   className="absolute left-1/2 w-28 -translate-x-1/2 border-t-2 border-dashed border-rose-500"
-  style={{ top: `${tubeTopPx + bLinePx}px` }}
+  style={{ top: `${tubeTopPx + bLinePx+ lineDisplayOffsetPx}px` }}
 />
 
               {/* 小球 */}
