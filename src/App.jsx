@@ -257,7 +257,62 @@ const etaUncertainty = useMemo(() => {
 
   return Math.sqrt(sumSq / (n * (n - 1)));
 }, [etaValues, meanEta]);
+// ---------- 学生自算结果检测 ----------
+const [studentEtaText, setStudentEtaText] = useState("");
+const [studentSigmaText, setStudentSigmaText] = useState("");
+const [answerAttempts, setAnswerAttempts] = useState(0);
+const [answerFeedback, setAnswerFeedback] = useState(null); // "correct" | "wrong" | null
+const [showCorrectAnswer, setShowCorrectAnswer] = useState(false);
 
+const parseStudentNumber = (value) => {
+  return Number(
+    String(value)
+      .replace("，", ".")
+      .replace(/[^\d.+\-eE]/g, "")
+  );
+};
+
+const checkStudentAnswer = () => {
+  const studentEta = parseStudentNumber(studentEtaText);
+  const studentSigma = parseStudentNumber(studentSigmaText);
+
+  if (!Number.isFinite(studentEta) || !Number.isFinite(studentSigma)) {
+    const nextAttempts = answerAttempts + 1;
+    setAnswerAttempts(nextAttempts);
+    setAnswerFeedback("wrong");
+    return;
+  }
+
+  // 允许学生四舍五入，η 允许 ±0.005，σ 允许 ±0.002
+  const etaOk = Math.abs(studentEta - meanEta) <= 0.005;
+  const sigmaOk = Math.abs(studentSigma - etaUncertainty) <= 0.002;
+
+  if (etaOk && sigmaOk) {
+    setAnswerFeedback("correct");
+    setShowCorrectAnswer(false);
+  } else {
+    const nextAttempts = answerAttempts + 1;
+    setAnswerAttempts(nextAttempts);
+    setAnswerFeedback("wrong");
+  }
+};
+
+// 当左侧实验数据变化时，重置学生作答状态
+useEffect(() => {
+  setStudentEtaText("");
+  setStudentSigmaText("");
+  setAnswerAttempts(0);
+  setAnswerFeedback(null);
+  setShowCorrectAnswer(false);
+}, [
+  measureDistanceCm,
+  measureDiameterMm,
+  measureBallDensity,
+  measureFluidDensity,
+  measureTubeDiameterMm,
+  measureLiquidHeightCm,
+  timesText,
+]);
   
 
   const quizItems = [
@@ -866,78 +921,151 @@ const etaUncertainty = useMemo(() => {
               </Card>
 
               <Card className="rounded-3xl shadow-sm">
-                <CardHeader>
-                  <CardTitle className="text-2xl">自动计算结果</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-  {[
-    ["平均时间", `${formatNum(meanTime, 3)} s`],
-    ["速度 v", `${formatNum(measureVelocity, 4)} m/s`],
-    ["平均粘滞系数 η", `${formatNum(meanEta, 4)} Pa·s`],
-    ["不确定度", `${formatNum(etaUncertainty, 4)} Pa·s`],
-  ].map(([label, val]) => (
-    <div key={label} className="rounded-2xl bg-slate-50 p-5">
-      <div className="text-sm text-slate-500">{label}</div>
-      <div className="mt-2 text-2xl font-bold">{val}</div>
-    </div>
-  ))}
-</div>
+  <CardHeader>
+    <CardTitle className="flex items-center gap-2 text-2xl">
+      <Calculator className="h-6 w-6" /> 计算结果
+    </CardTitle>
+  </CardHeader>
 
-                  <div className="rounded-[24px] border p-4">
-  <div className="mb-3 text-lg font-semibold">实验记录表</div>
-  <Table>
-    <TableHeader>
-      <TableRow>
-        <TableHead>次数</TableHead>
-        <TableHead>时间 t / s</TableHead>
-        <TableHead>ηi / Pa·s</TableHead>
-        <TableHead>|ηi-η̄| / Pa·s</TableHead>
-      </TableRow>
-    </TableHeader>
-    <TableBody>
-      {times.length ? (
-        times.map((t, i) => (
-          <TableRow key={i}>
-            <TableCell>{i + 1}</TableCell>
-            <TableCell>{formatNum(t, 3)}</TableCell>
-            <TableCell>{formatNum(etaValues[i], 4)}</TableCell>
-            <TableCell>{formatNum(Math.abs(etaValues[i] - meanEta), 4)}</TableCell>
-          </TableRow>
-        ))
-      ) : (
-        <TableRow>
-          <TableCell colSpan={4} className="text-center text-slate-500">
-            请输入有效实验数据
-          </TableCell>
-        </TableRow>
-      )}
-    </TableBody>
-  </Table>
-</div>
+  <CardContent className="space-y-6">
+    <div className="rounded-[24px] bg-slate-50 p-5">
+      <div className="mb-3 text-lg font-semibold">计算公式</div>
 
-                  <div className="grid gap-4 md:grid-cols-2">
-  <div className="rounded-[24px] bg-emerald-50 p-5">
-    <div className="font-semibold">结果解释</div>
-    <div className="mt-2 text-sm leading-7 text-slate-700">
-      本组数据计算得到的粘滞系数平均值约为 <b>{formatNum(meanEta, 4)} Pa·s</b>，
-      平均值不确定度约为 <b>{formatNum(etaUncertainty, 4)} Pa·s</b>，
-      说明实验结果具有
-      {etaUncertainty < 0.005 ? "较好" : etaUncertainty < 0.015 ? "一定" : "较明显"}
-      的稳定性。
-    </div>
-  </div>
+      <div className="space-y-4 text-sm leading-7 text-slate-700">
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <div className="mb-2 font-semibold text-slate-900">修正后的粘滞系数公式：</div>
+          <div className="overflow-x-auto rounded-xl bg-slate-100 px-4 py-3 text-center text-base font-semibold">
+            η = gd²t(ρ − ρ₀) / [18y(1 + 2.4d/D)(1 + 1.6d/H)]
+          </div>
+        </div>
 
-  <div className="rounded-[24px] bg-amber-50 p-5">
-    <div className="font-semibold">误差来源提示</div>
-    <div className="mt-2 text-sm leading-7 text-slate-700">
-      可能包括：人工计时误差、球直径测量误差、液温变化、壁面效应、未完全达到匀速、球体不够规则等。
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <div className="mb-2 font-semibold text-slate-900">平均值不确定度公式：</div>
+          <div className="overflow-x-auto rounded-xl bg-slate-100 px-4 py-3 text-center text-base font-semibold">
+            σ₍η₎ = √[ Σ(ηᵢ − η̄)² / n(n − 1) ]
+          </div>
+        </div>
+      </div>
     </div>
-  </div>
-</div>
-                  
-                </CardContent>
-              </Card>
+
+    <div className="rounded-[24px] border p-5">
+      <div className="mb-4 text-lg font-semibold">请输入你的计算结果</div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <Label>平均粘滞系数 η（Pa·s）</Label>
+          <Input
+            value={studentEtaText}
+            onChange={(e) => setStudentEtaText(e.target.value)}
+            placeholder="例如：0.201"
+            className="mt-2 rounded-xl"
+          />
+        </div>
+
+        <div>
+          <Label>不确定度 σ₍η₎（Pa·s）</Label>
+          <Input
+            value={studentSigmaText}
+            onChange={(e) => setStudentSigmaText(e.target.value)}
+            placeholder="例如：0.008"
+            className="mt-2 rounded-xl"
+          />
+        </div>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Button className="rounded-2xl" onClick={checkStudentAnswer}>
+          检查结果
+        </Button>
+
+        <Button
+          variant="outline"
+          className="rounded-2xl"
+          onClick={() => {
+            setStudentEtaText("");
+            setStudentSigmaText("");
+            setAnswerAttempts(0);
+            setAnswerFeedback(null);
+            setShowCorrectAnswer(false);
+          }}
+        >
+          重新输入
+        </Button>
+
+        <span className="text-sm text-slate-500">
+          已尝试 {answerAttempts} 次
+        </span>
+      </div>
+    </div>
+
+    {answerFeedback === "correct" && (
+      <div className="rounded-[24px] bg-emerald-50 p-6 text-center">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-white">
+          <CheckCircle2 className="h-12 w-12" />
+        </div>
+        <div className="mt-4 text-2xl font-bold text-emerald-700">
+          计算正确！
+        </div>
+        <div className="mt-2 text-sm leading-7 text-emerald-700">
+          说明你已经能够根据公式完成粘滞系数和不确定度的计算。
+        </div>
+      </div>
+    )}
+
+    {answerFeedback === "wrong" && (
+      <div className="rounded-[24px] bg-rose-50 p-6 text-center">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-rose-500 text-5xl font-bold text-white">
+          ×
+        </div>
+        <div className="mt-4 text-2xl font-bold text-rose-700">
+          结果还不正确
+        </div>
+        <div className="mt-2 text-sm leading-7 text-rose-700">
+          请检查单位换算、公式代入、平均值计算和不确定度计算过程。
+        </div>
+
+        {answerAttempts >= 3 && !showCorrectAnswer && (
+          <Button
+            variant="outline"
+            className="mt-5 rounded-2xl"
+            onClick={() => setShowCorrectAnswer(true)}
+          >
+            查看正确答案
+          </Button>
+        )}
+      </div>
+    )}
+
+    {showCorrectAnswer && (
+      <div className="rounded-[24px] bg-amber-50 p-5">
+        <div className="text-lg font-semibold text-slate-900">参考答案</div>
+        <div className="mt-3 space-y-2 text-sm leading-7 text-slate-700">
+          <div>
+            平均粘滞系数 η ≈{" "}
+            <b>{formatNum(meanEta, 4)} Pa·s</b>
+          </div>
+          <div>
+            不确定度 σ₍η₎ ≈{" "}
+            <b>{formatNum(etaUncertainty, 4)} Pa·s</b>
+          </div>
+          <div className="pt-2 text-slate-600">
+            提示：如果你的结果接近但没有通过检测，可能是小数位保留方式不同。
+            本系统允许一定范围内的四舍五入误差。
+          </div>
+        </div>
+      </div>
+    )}
+
+    <div className="rounded-[24px] bg-sky-50 p-5">
+      <div className="font-semibold text-slate-900">学习提示</div>
+      <div className="mt-2 text-sm leading-7 text-slate-700">
+          计算结果平均粘滞系数 η 容许误差小于 0.005，
+  平均值不确定度 ση̄容许误差小于 0.002。
+        
+      </div>
+    </div>
+  </CardContent>
+</Card>
             </div>
           </TabsContent>
 
